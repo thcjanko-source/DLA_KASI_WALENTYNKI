@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<title>Dla mojej Walentynki</title>
+<style>
+  body { 
+    font-family: Arial, sans-serif; 
+    margin: 0; 
+    background: rgba(0,0,0,0.9); 
+    color: white; 
+    text-align: center; 
+    overflow: hidden; 
+  }
+  
+  #popup, #gameModal, #quizModal { 
+    position: fixed; 
+    top: 0; left: 0; width: 100%; height: 100%; 
+    background: rgba(0,0,0,0.95); 
+    overflow-y: auto; 
+    padding-top: 20px; 
+    z-index: 10; 
+  }
+  
+  #gameModal, #quizModal { display: none; }
+  
+  /* ZDJĘCIE STARTOWE */
+  #popup img { 
+    display: block; 
+    margin: 20px auto; 
+    width: 90%; 
+    max-width: 1000px; 
+    height: auto; 
+    max-height: 70vh; 
+    object-fit: contain; 
+    border-radius: 20px; 
+    box-shadow: 0 0 20px rgba(255, 46, 99, 0.4); 
+  }
+  
+  .btn-main { 
+    display: inline-block; 
+    margin: 20px; 
+    padding: 25px 60px; 
+    background: #ff2e63; 
+    color: white; 
+    font-size: 28px; 
+    font-weight: bold; 
+    border-radius: 14px; 
+    cursor: pointer; 
+    border: none; 
+    transition: 0.3s;
+  }
+  .btn-main:hover { background: #ff0040; transform: scale(1.05); }
+  
+  /* QUIZ */
+  .img-container { width: 100%; height: 250px; margin: 20px auto; display: flex; justify-content: center; }
+  .img-container img { max-width: 90%; max-height: 100%; border-radius: 10px; object-fit: contain; }
+  .quiz-options { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .opt-btn { width: 300px; padding: 15px; font-size: 18px; cursor: pointer; border: 2px solid #ff2e63; background: transparent; color: white; border-radius: 8px; position: relative; z-index: 15; }
+  .opt-btn.correct-ans { background: #4caf50 !important; border-color: #4caf50; }
+  .opt-btn.wrong-ans { background: #f44336 !important; border-color: #f44336; }
+
+  /* WORDLE */
+  .grid { display: grid; grid-template-columns: repeat(6, 60px); gap: 8px; justify-content: center; margin-bottom: 20px; }
+  .tile { width: 60px; height: 60px; border: 2px solid #555; font-size: 28px; font-weight: bold; display: flex; align-items: center; justify-content: center; text-transform: uppercase; background: #111; }
+  .correct { background: #4caf50; border-color: #4caf50; }
+  .present { background: #ff9800; border-color: #ff9800; }
+  .absent { background: #333; border-color: #333; }
+
+  /* POPRAWIONE POLE INPUT */
+  input#guessInput { 
+    padding: 12px; 
+    font-size: 18px; 
+    text-transform: uppercase; 
+    text-align: center; 
+    background: #222; 
+    color: white; 
+    border: 1px solid #555; 
+    border-radius: 5px; 
+    outline: none;
+  }
+  input#guessInput::placeholder {
+    color: #888;
+    text-transform: none;
+  }
+
+  /* SERDUSZKA */
+  .heart-particle { position: fixed; pointer-events: none; z-index: 9999; font-size: 24px; transition: transform 1s ease-out, opacity 1s ease-out; }
+</style>
+</head>
+<body>
+
+<audio id="bgMusic" loop><source src="./piosenka.mp3" type="audio/mpeg"></audio>
+
+<div id="popup">
+  <div id="startGameBtn" class="btn-main">DLA MOJEJ WALENTYNKI 💖</div>
+  <img src="./obrazek.jpg" alt="Start">
+</div>
+
+<div id="gameModal">
+  <h2>Odgadnij hasło ❤️</h2>
+  <div id="grid" class="grid"></div>
+  <input id="guessInput" maxlength="6" placeholder="Wpisz słowo">
+  <button onclick="submitGuess()" style="padding:12px; cursor:pointer; background:#ff2e63; color:white; border:none; border-radius:5px; margin-left:5px;">Sprawdź</button>
+  <p id="message"></p>
+  <div id="toQuizContainer" style="display:none; margin-top:20px;">
+    <button class="btn-main" onclick="startQuiz()">BRAWO, A TERAZ CZAS NA QUIZ 1/2 GOTOWA? KLIKNIJ</button>
+  </div>
+</div>
+
+<div id="quizModal">
+  <div id="quizContent">
+    <h2 id="questionText">Pytanie</h2>
+    <div class="img-container"><img id="quizImg" src=""></div>
+    <div class="quiz-options" id="optionsContainer"></div>
+  </div>
+  <h2 id="finalMsg" style="padding:20px;"></h2>
+</div>
+
+<script>
+const solution = "PEPCIU";
+const maxAttempts = 6;
+let attempt = 0;
+const music = document.getElementById("bgMusic");
+
+// --- START ---
+document.getElementById("startGameBtn").onclick = function(e) {
+  music.play().catch(() => {});
+  explodeHeartsClick(e);
+  setTimeout(() => { document.getElementById("gameModal").style.display = "block"; }, 800);
+};
+
+// --- WORDLE ---
+const grid = document.getElementById("grid");
+for (let i = 0; i < maxAttempts * 6; i++) {
+  const tile = document.createElement("div");
+  tile.className = "tile";
+  grid.appendChild(tile);
+}
+
+function submitGuess() {
+  const input = document.getElementById("guessInput");
+  const guess = input.value.toUpperCase();
+  if (guess.length !== 6) return;
+  const tiles = document.querySelectorAll(".tile");
+
+  for (let i = 0; i < 6; i++) {
+    const tile = tiles[attempt * 6 + i];
+    tile.textContent = guess[i];
+    if (guess[i] === solution[i]) tile.classList.add("correct");
+    else if (solution.includes(guess[i])) tile.classList.add("present");
+    else tile.classList.add("absent");
+  }
+
+  attempt++;
+  input.value = "";
+  if (guess === solution) {
+    document.getElementById("message").style.color = "#4caf50";
+    document.getElementById("message").textContent = "💖 Brawo Kochanie! 💖";
+    document.getElementById("toQuizContainer").style.display = "block";
+    explodeHeartsCenter();
+  } else if (attempt === maxAttempts) {
+    document.getElementById("message").style.color = "#f44336";
+    document.getElementById("message").textContent = "Niestety nie udało się, spróbuj jeszcze raz! ❤️";
+    setTimeout(() => { location.reload(); }, 3000);
+  }
+}
+
+// --- QUIZ ---
+const quizData = [
+  { q: "Jak nazywa się Papużka typu Pep?", img: "papuga.jpg", opts: ["nimfa", "barwinka", "modrolotka", "papużka falista"], correct: 1 },
+  { q: "Jak nazywa się wcześniejsza ewolucja Blastoisa?", img: "wartortle.jpg", opts: ["Zaptoise", "Squirtle", "Wartortle", "Paweł"], correct: 2 },
+  { q: "Jak nazywał się mój krab tęczowy, który dostał raka?", img: "krab.jpg", opts: ["Krzysztof Krabczyk", "Paweł Jumper", "Krabby", "Grzegorz Hyży"], correct: 0 },
+  { q: "Ile mam gitar?", img: "gitara.jpg", opts: ["2", "3", "4", "5"], correct: 3 }
+];
+let currentQ = 0; let score = 0;
+
+function startQuiz() {
+  document.getElementById("gameModal").style.display = "none";
+  document.getElementById("quizModal").style.display = "block";
+  showQuestion();
+}
+
+function showQuestion() {
+  const data = quizData[currentQ];
+  document.getElementById("questionText").textContent = data.q;
+  document.getElementById("quizImg").src = "./" + data.img;
+  const container = document.getElementById("optionsContainer");
+  container.innerHTML = "";
+  data.opts.forEach((opt, index) => {
+    const btn = document.createElement("button");
+    btn.className = "opt-btn";
+    btn.textContent = (String.fromCharCode(65 + index)) + ") " + opt;
+    btn.onclick = function(e) { checkAnswer(index, btn, e); };
+    container.appendChild(btn);
+  });
+}
+
+function checkAnswer(idx, btn, e) {
+  explodeHeartsClick(e);
+  const btns = document.querySelectorAll(".opt-btn");
+  btns.forEach(b => b.disabled = true);
+
+  if (idx === quizData[currentQ].correct) {
+    btn.classList.add("correct-ans");
+    score++;
+  } else {
+    btn.classList.add("wrong-ans");
+    btns[quizData[currentQ].correct].classList.add("correct-ans");
+  }
+
+  setTimeout(() => {
+    currentQ++;
+    if (currentQ < quizData.length) showQuestion();
+    else finishQuiz();
+  }, 1500);
+}
+
+function finishQuiz() {
+  document.getElementById("quizContent").style.display = "none";
+  const msg = document.getElementById("finalMsg");
+  if (score >= 3) {
+    msg.innerHTML = "GRATULACJE PEP WYGRAŁAŚ TALON!! 💖";
+    explodeHeartsCenter();
+    setTimeout(() => { window.location.href = "./plik.pdf"; }, 3000);
+  } else {
+    msg.innerHTML = "Ojej! Masz tylko " + score + "/4. Spróbuj jeszcze raz! ❤️";
+    setTimeout(() => { location.reload(); }, 3500);
+  }
+}
+
+// --- SERDUSZKA ---
+function explodeHeartsClick(e) {
+  const x = e.clientX || window.innerWidth / 2;
+  const y = e.clientY || window.innerHeight / 2;
+  for (let i = 0; i < 20; i++) {
+    const heart = document.createElement("div");
+    heart.className = "heart-particle";
+    heart.innerHTML = "💖";
+    heart.style.left = x + "px";
+    heart.style.top = y + "px";
+    const destX = (Math.random() - 0.5) * 400;
+    const destY = (Math.random() - 0.5) * 400;
+    document.body.appendChild(heart);
+    setTimeout(() => {
+      heart.style.transform = `translate(${destX}px, ${destY}px) scale(2) rotate(${Math.random() * 360}deg)`;
+      heart.style.opacity = "0";
+    }, 10);
+    setTimeout(() => { heart.remove(); }, 1000);
+  }
+}
+
+function explodeHeartsCenter() {
+  for (let i = 0; i < 50; i++) {
+    const heart = document.createElement("div");
+    heart.className = "heart-particle";
+    heart.innerHTML = "💖";
+    heart.style.left = "50%"; heart.style.top = "50%";
+    const dX = (Math.random() - 0.5) * 800; const dY = (Math.random() - 0.5) * 800;
+    document.body.appendChild(heart);
+    setTimeout(() => { heart.style.transform = `translate(${dX}px, ${dY}px) scale(3)`; heart.style.opacity = "0"; }, 10);
+    setTimeout(() => heart.remove(), 2000);
+  }
+}
+</script>
+</body>
+</html>
